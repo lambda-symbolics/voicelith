@@ -1,6 +1,6 @@
 # Voicelith
 
-Voicelith is a Common Lisp formant synthesizer for robotic English speech. It writes mono 16-bit PCM WAV files. The bundled voice model uses 7,696 bytes of data.
+Voicelith is a Common Lisp formant synthesizer for robotic English speech. It writes mono 16-bit PCM WAV files. The bundled voice and pronunciation files occupy 15,416 bytes.
 
 ## Run
 
@@ -13,7 +13,7 @@ sbcl --script script/voicelith.lisp --phonemes "HH AH0 L OW1" --output hello-pho
 
 Run `sbcl --script script/voicelith.lisp --help` for all options. Use `--list-phonemes` to print the inventory. Use `--voice PATH` to load a VLV1 voice bank and `--sample-rate HZ` to change the output sample rate. The default is 24,000 Hz. The minimum is 8,000 Hz.
 
-The English frontend uses a small pronunciation dictionary and letter-to-sound rules. Pronunciations can be approximate. Standalone digit sequences are spoken one digit at a time, so `123` is pronounced as “one two three”. Use ARPAbet input for direct control. Vowel stress suffixes 0, 1 and 2 are accepted.
+The English frontend uses a pronunciation dictionary of 1,218 word forms and letter-to-sound rules. Pronunciations can be approximate. Standalone digit sequences are spoken one digit at a time, so `123` is pronounced as “one two three”. Use ARPAbet input for direct control. Vowel stress suffixes 0, 1 and 2 are accepted.
 
 ## Common Lisp
 
@@ -41,15 +41,16 @@ sbcl --script script/voicelith.lisp --listening-test examples/current
 
 ## Voice bank
 
-The default model consists of two files:
+The bundled voice and pronunciation data consists of three files:
 
 | File | Contents | Size |
 | --- | --- | ---: |
 | `voice/robot.vlv` | VLV1 bank with 42 phoneme records and 768 transition records | 6,848 bytes |
 | `voice/robot.vld` | VLD1 vowel and consonant detail profiles | 848 bytes |
-| **Total** | | **7,696 bytes** |
+| `voice/robot.vlx` | VLX1 pronunciation dictionary | 7,720 bytes |
+| **Total** | | **15,416 bytes** |
 
-The model is 24,304 bytes below the 32,000-byte data budget. The synthesizer, English frontend and pronunciation dictionary are code and are not included in this count.
+Four intonation curves are stored in the Lisp source as 68 signed values, each of which fits in one byte. Counting those values as packed bytes gives 15,484 bytes, 16,516 bytes below the 32,000-byte budget. Source-code representation and runtime memory are excluded. The VLX1 file is required to load the system.
 
 `voicelith:default-voice` loads the bundled VLV1 bank and the same-basename VLD1 file on first use. The voice is then cached. `voicelith:load-voice` and the CLI option `--voice` also look for a `.vld` file beside the specified bank. For example, `custom.vlv` loads `custom.vld` if that file exists.
 

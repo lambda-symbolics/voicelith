@@ -1,0 +1,35 @@
+(in-package #:voicelith/tests)
+
+(defun test-lexicon ()
+  "Check the bundled pronunciations and reject a malformed bank."
+  (let* ((path (asdf:system-relative-pathname "voicelith" "voice/robot.vlx"))
+         (table (voicelith::load-lexicon path))
+         (bad-path (merge-pathnames "voicelith-invalid-lexicon.vlx"
+                                    (uiop:temporary-directory))))
+    (check (= 1218 (hash-table-count table)) "Unexpected lexicon size.")
+    (check (= 7720 (with-open-file (stream path :element-type '(unsigned-byte 8))
+                     (file-length stream)))
+           "Unexpected lexicon byte count.")
+    (check (equal '("SH" "UH" "D")
+                  (mapcar #'voicelith::token-name (text->phonemes "should")))
+           "The lexicon did not supply the expected pronunciation.")
+    (flet ((signature (tokens)
+             (mapcar (lambda (token)
+                       (list (voicelith::token-name token)
+                             (voicelith::token-stress token)
+                             (voicelith::token-boundary token)))
+                     tokens)))
+      (dolist (pair '(("Good morning." "G UH1 D | M AO1 R N IH0 NG.")
+                      ("Should I save the file?" "SH UH1 D | AY1 | S EY1 V | DH AX0 | F AY1 L?")))
+        (check (equal (signature (text->phonemes (first pair)))
+                      (signature (parse-phonemes (second pair))))
+               "The reference text and phoneme sequence differ.")))
+    (unwind-protect
+         (progn
+           (with-open-file (stream bad-path :direction :output :if-exists :supersede
+                                            :element-type '(unsigned-byte 8))
+             (map nil (lambda (byte) (write-byte byte stream)) #(86 76 88 49 1 0 16 0)))
+           (check (handler-case (progn (voicelith::load-lexicon bad-path) nil)
+                    (voice-format-error () t))
+                  "A malformed lexicon was accepted."))
+      (when (probe-file bad-path) (delete-file bad-path)))))

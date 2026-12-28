@@ -36,6 +36,65 @@
       (error 'frontend-error :message "Definition token spans do not match synthesis frames."))
     (nreverse rows)))
 
+(defparameter *phrase-intonation*
+  #(#(-5 0 6 9 10 9 7 6 5 4 2 -1 -5 -11 -19 -26 -30)
+    #(1 4 6 6 4 2 0 -2 -5 -6 -7 -8 -9 -8 -5 -2 0)
+    #(0 1 3 7 13 20 25 28 29 28 25 21 15 9 4 1 0)
+    #(0 0 -1 -2 -2 -1 1 5 11 19 29 39 48 55 59 61 62)))
+
+(defun phrase-curve (kind position)
+  "Interpolate five-cent contour knots."
+  (let* ((knots (aref *phrase-intonation* kind))
+         (x (* 16.0 (clamp position 0.0 1.0)))
+         (j (min 15 (floor x))))
+    (* 5.0 (definition-mix (aref knots j) (aref knots (1+ j)) (- x j)))))
+
+(defun phrase-prosody-span (tokens frames spans voice)
+  "Place a single phrase contour over voiced frames and stressed vowels."
+  (let* ((vowels (remove-if-not (lambda (row) (vowel-phoneme-name-p (second row))) spans))
+         (first (position-if #'plusp frames :key #'syn-frame-voicing))
+         (last (position-if #'plusp frames :key #'syn-frame-voicing :from-end t))
+         (question (and (plusp (length tokens))
+                        (eq (token-boundary (aref tokens (1- (length tokens)))) :question)))
+         (base (* (sqrt 2f0) (voice-base-pitch voice))))
+    (when (and first vowels)
+      (let* ((terminal (first (last vowels)))
+             (rise-start (max first (- last 58) (- (third terminal) 5)))
+             (n (float (max 1 (- last first)) 1f0)))
+        (loop for f across frames for i from 0
+              for u = (/ (- i first) n)
+              for arch = (phrase-curve (if question 1 0) u)
+              for lift = (if question (phrase-curve 3 (/ (- i rise-start) (max 1.0 (- last rise-start)))) 0.0)
+              for accent = (loop for vowel in vowels for (index nil start stop) = vowel
+                                 for stress = (token-stress (aref tokens index))
+                                 for focus = (if (eq vowel terminal) (if question 0.0 0.65) 1.0)
+                                 for center = (+ start (* 0.58 (- stop start)))
+                                 for radius = (+ 14.0 (* 0.57 (- stop start)))
+                                 maximize (* focus (case stress (1 1.0) (2 0.5) (otherwise 0.0))
+                                             (phrase-curve 2 (+ 0.5 (/ (- i center) (* 2.0 radius))))))
+              do (setf (syn-frame-f0 f) (* base (expt 2f0 (/ (+ arch lift accent) 1200.0)))))))))
+
+(defun phrase-prosody (tokens frames spans voice)
+  "Apply separate contours to phrases ending in sentence punctuation."
+  (loop with start = 0
+        for index below (length tokens)
+        for boundary = (token-boundary (aref tokens index))
+        when (or (member boundary '(:sentence :question))
+                 (= index (1- (length tokens))))
+          do (let* ((frame-start (third (nth start spans)))
+                    (frame-end (if (< (1+ index) (length tokens))
+                                   (third (nth (1+ index) spans))
+                                   (length frames)))
+                    (phrase-spans
+                      (loop for row in (subseq spans start (1+ index))
+                            collect (list (- (first row) start) (second row)
+                                          (- (third row) frame-start)
+                                          (- (fourth row) frame-start)))))
+               (phrase-prosody-span (subseq tokens start (1+ index))
+                                    (subseq frames frame-start frame-end)
+                                    phrase-spans voice)
+               (setf start (1+ index)))))
+
 (defun definition-ramp (x)
   (smoothstep (clamp x 0.0f0 1.0f0)))
 
@@ -159,12 +218,13 @@
          (samples-per-frame (max 1 (round (* sample-rate (voice-frame-ms voice) 0.001))))
          (spans (definition-spans token-vector frames voice))
          (jobs (definition-jobs token-vector frames spans (voice-detail-bank voice) voice samples-per-frame))
-         (sibs (sibilant-spans frames))
-         (audio (if sibs (render-sibilants-raw frames samples-per-frame sample-rate sibs)
-                    (render-raw-frames frames samples-per-frame sample-rate))))
+         (sibs (sibilant-spans frames)))
+    (phrase-prosody token-vector frames spans voice)
+    (let ((audio (if sibs (render-sibilants-raw frames samples-per-frame sample-rate sibs)
+                     (render-raw-frames frames samples-per-frame sample-rate))))
     (when jobs
       (multiple-value-bind (tone noise) (definition-excitation frames samples-per-frame sample-rate)
         (dolist (job jobs)
           (definition-filter audio (if (eq (first job) :tone) tone noise) job sample-rate frames samples-per-frame))))
     (finish-samples audio sample-rate)
-    (values audio sample-rate)))
+      (values audio sample-rate))))

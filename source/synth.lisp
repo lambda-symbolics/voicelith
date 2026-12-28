@@ -773,7 +773,11 @@
     (error 'voicelith-error))
   (if (voice-detail-bank voice)
       (render-definition tokens voice sample-rate)
-      (render-syn-frames (build-syn-frames tokens voice) voice sample-rate)))
+      (let* ((token-vector (coerce tokens 'vector))
+             (frames (coerce (build-syn-frames tokens voice) 'vector))
+             (spans (definition-spans token-vector frames voice)))
+        (phrase-prosody token-vector frames spans voice)
+        (render-syn-frames frames voice sample-rate))))
 
 (defun synthesize-phonemes (string &key (voice (default-voice))
                                       (sample-rate (voice-sample-rate voice)))

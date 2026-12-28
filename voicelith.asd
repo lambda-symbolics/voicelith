@@ -14,6 +14,7 @@
      (:file "voice")
      (:file "voice-data")
      (:file "frontend")
+     (:file "lexicon")
      (:file "synth")
       (:file "definition")
      (:file "wav")
@@ -29,7 +30,8 @@
     :components
     ((:file "package")
       (:file "tests")
-      (:file "definition-reference"))))
+     (:file "definition-reference")
+     (:file "lexicon"))))
   :perform
     (test-op (operation component)
       (declare (ignore operation component))
