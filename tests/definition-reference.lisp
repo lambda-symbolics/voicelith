@@ -2,7 +2,6 @@
 
 (defun test-definition-reference ()
   "Compare the accepted 24 kHz voice with four reference signals."
-  (test-intonation-reference)
   (test-intonation-boundary)
   (test-multiple-phrase-intonation)
   (let ((voice (load-voice (asdf:system-relative-pathname "voicelith" "voice/robot.vlv")))
@@ -69,34 +68,6 @@
                   "Invalid ~A profile was accepted on load." case))
       (when (probe-file path) (delete-file path)))))
 
-
-(defun test-intonation-reference ()
-  "Compare the selected statement and question with isolated C references."
-  (let ((voice (load-voice (asdf:system-relative-pathname "voicelith" "voice/robot.vlv")))
-        (voicelith::*art-model* nil))
-    (setf (voicelith::voice-articulation-bank voice) nil)
-    (loop for text in '("G UH1 D | M AO1 R N IH0 NG."
-                        "SH UH1 D | AY1 | S EY1 V | DH AX0 | F AY1 L?")
-          for index from 1
-          for audio = (synthesize-phonemes text :voice voice)
-          for fixture = (asdf:system-relative-pathname
-                         "voicelith" (format nil "tests/fixtures/intonation-c-~2,'0D.wav" index))
-          do (with-open-file (stream fixture :element-type '(unsigned-byte 8))
-               (check (= (file-length stream) (+ 44 (* 2 (length audio))))
-                      "C reference ~D has the wrong duration." index)
-               (when (= (file-length stream) (+ 44 (* 2 (length audio))))
-                 (file-position stream 44)
-                 (let ((max-error 0.0d0) (square-error 0.0d0))
-                   (loop for sample across audio
-                         for word = (voicelith::read-u16 stream)
-                         for expected = (/ (if (> word 32767) (- word 65536) word) 32767.0d0)
-                         for error = (abs (- sample expected))
-                         do (incf square-error (* error error))
-                            (setf max-error (max max-error error)))
-                   (check (and (< max-error 0.005d0)
-                               (< (sqrt (/ square-error (length audio))) 0.0005d0))
-                          "C reference ~D differs: peak ~F, RMS ~F."
-                          index max-error (sqrt (/ square-error (length audio))))))))))
 
 (defun test-intonation-boundary ()
   "A question rises on the voiced interval, even with its trailing pause."

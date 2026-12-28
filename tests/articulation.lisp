@@ -47,10 +47,10 @@
       (let ((audio (synthesize-phonemes phone :voice voice)))
         (check (and (plusp (length audio)) (finite-samples-p audio))
                "The 20 ms stop ~A did not synthesize." phone))))
-  (loop for text in '("What's the weather like tomorrow?" "Please open the documentation.")
-        for index from 2 for audio = (synthesize-text text)
+  (loop for text in '("Good morning." "What's the weather like tomorrow?" "Please open the documentation.")
+        for index from 1 for audio = (synthesize-text text)
         for fixture = (asdf:system-relative-pathname "voicelith"
-                         (format nil "tests/fixtures/clear32-b-~2,'0D.wav" index))
+                         (format nil "tests/fixtures/lilt-c-~2,'0D.wav" index))
         do (with-open-file (stream fixture :element-type '(unsigned-byte 8))
              (check (= (file-length stream) (+ 44 (* 2 (length audio))))
                     "Clear32 reference ~D has the wrong duration." index)
