@@ -6,7 +6,9 @@
   (test-intonation-boundary)
   (test-multiple-phrase-intonation)
   (let ((voice (load-voice (asdf:system-relative-pathname "voicelith" "voice/robot.vlv")))
+        (voicelith::*art-model* nil)
         (prosody (symbol-function 'voicelith::phrase-prosody)))
+    (setf (voicelith::voice-articulation-bank voice) nil)
     (unwind-protect
          (progn
            (setf (symbol-function 'voicelith::phrase-prosody) (lambda (&rest args) (declare (ignore args))))
@@ -70,7 +72,9 @@
 
 (defun test-intonation-reference ()
   "Compare the selected statement and question with isolated C references."
-  (let ((voice (load-voice (asdf:system-relative-pathname "voicelith" "voice/robot.vlv"))))
+  (let ((voice (load-voice (asdf:system-relative-pathname "voicelith" "voice/robot.vlv")))
+        (voicelith::*art-model* nil))
+    (setf (voicelith::voice-articulation-bank voice) nil)
     (loop for text in '("G UH1 D | M AO1 R N IH0 NG."
                         "SH UH1 D | AY1 | S EY1 V | DH AX0 | F AY1 L?")
           for index from 1

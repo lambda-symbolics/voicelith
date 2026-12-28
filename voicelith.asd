@@ -17,6 +17,7 @@
      (:file "lexicon")
      (:file "synth")
       (:file "definition")
+      (:file "articulation")
      (:file "wav")
      (:file "cli"))))
   :in-order-to ((test-op (test-op "voicelith/tests")))
@@ -31,7 +32,8 @@
     ((:file "package")
       (:file "tests")
      (:file "definition-reference")
-     (:file "lexicon"))))
+      (:file "lexicon")
+      (:file "articulation"))))
   :perform
     (test-op (operation component)
       (declare (ignore operation component))

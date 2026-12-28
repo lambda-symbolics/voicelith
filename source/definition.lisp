@@ -140,16 +140,17 @@
            (stop (if (eq (phoneme-kind phone) :stop)
                      (+ attack (round (/ (phoneme-burst phone) frame-ms))) end))
            (scale (db->linear (fourth row))))
-      (unless (<= start attack (1- stop) (1- end))
+      (unless (<= start attack stop end)
         (error 'frontend-error :message "Invalid consonant definition span."))
       (loop for j from start below stop for frame = (aref frames j)
             do (setf (syn-frame-voicing frame) (* scale (syn-frame-voicing frame)))
                (when (>= j attack) (setf (syn-frame-noise frame) 0.0f0)))
-      (list :noise (* samples-per-frame attack) (* samples-per-frame stop) row))))
+      (when (< attack stop)
+        (list :noise (* samples-per-frame attack) (* samples-per-frame stop) row)))))
 
 (defun definition-jobs (tokens frames spans bank voice samples-per-frame)
   "Apply profiles, preserving the selected vowel contexts and unstressed AH."
-  (loop for span in spans for (i name) = span
+  (remove nil (loop for span in spans for (i name) = span
         for token = (aref tokens i)
         for next = (when (< (1+ i) (length tokens)) (aref tokens (1+ i)))
         for vowel = (assoc name (first bank) :test #'equal)
@@ -158,7 +159,7 @@
                   (not (and (equal name "AH") (eql (token-stress token) 0))))
           collect (definition-vowel frames tokens span vowel voice samples-per-frame)
         else when consonant
-          collect (definition-consonant frames span consonant voice samples-per-frame)))
+          collect (definition-consonant frames span consonant voice samples-per-frame))))
 
 (defun definition-excitation (frames samples-per-frame sample-rate)
   "Recreate the renderer's phase-locked source and noise samples."
@@ -211,20 +212,25 @@
                         (loop for filter in filters for gain across gains
                               sum (* gain (process-biquad filter (aref source k))))))))))
 
+(defvar *art-model*)
 (defun render-definition (tokens voice sample-rate)
   "Render TOKENS using VOICE and its associated definition bank."
-  (let* ((token-vector (coerce tokens 'vector))
-         (frames (coerce (build-syn-frames tokens voice) 'vector))
+  (let* ((*art-model* (voice-articulation-bank voice))
+         (token-vector (coerce tokens 'vector))
+         (basic (coerce (build-syn-frames tokens voice) 'vector))
          (samples-per-frame (max 1 (round (* sample-rate (voice-frame-ms voice) 0.001))))
-         (spans (definition-spans token-vector frames voice))
-         (jobs (definition-jobs token-vector frames spans (voice-detail-bank voice) voice samples-per-frame))
-         (sibs (sibilant-spans frames)))
-    (phrase-prosody token-vector frames spans voice)
-    (let ((audio (if sibs (render-sibilants-raw frames samples-per-frame sample-rate sibs)
-                     (render-raw-frames frames samples-per-frame sample-rate))))
-    (when jobs
-      (multiple-value-bind (tone noise) (definition-excitation frames samples-per-frame sample-rate)
-        (dolist (job jobs)
-          (definition-filter audio (if (eq (first job) :tone) tone noise) job sample-rate frames samples-per-frame))))
-    (finish-samples audio sample-rate)
-      (values audio sample-rate))))
+         (basic-spans (definition-spans token-vector basic voice)))
+    (multiple-value-bind (frames spans)
+        (if *art-model* (art-pace token-vector basic basic-spans voice) (values basic basic-spans))
+      (let* ((jobs (definition-jobs token-vector frames spans (voice-detail-bank voice) voice samples-per-frame))
+             (sibs (sibilant-spans frames)))
+        (when *art-model* (art-focus token-vector frames spans jobs voice))
+        (phrase-prosody token-vector frames spans voice)
+        (let ((audio (if sibs (render-sibilants-raw frames samples-per-frame sample-rate sibs)
+                         (render-raw-frames frames samples-per-frame sample-rate))))
+          (when jobs
+            (multiple-value-bind (tone noise) (definition-excitation frames samples-per-frame sample-rate)
+              (dolist (job jobs)
+                (definition-filter audio (if (eq (first job) :tone) tone noise) job sample-rate frames samples-per-frame))))
+          (finish-samples audio sample-rate)
+          (values audio sample-rate))))))

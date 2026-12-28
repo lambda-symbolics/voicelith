@@ -771,7 +771,7 @@
   "Synthesize TOKENS and return samples and the sample rate as two values."
   (unless (>= sample-rate 8000)
     (error 'voicelith-error))
-  (if (voice-detail-bank voice)
+  (if (or (voice-detail-bank voice) (voice-articulation-bank voice))
       (render-definition tokens voice sample-rate)
       (let* ((token-vector (coerce tokens 'vector))
              (frames (coerce (build-syn-frames tokens voice) 'vector))

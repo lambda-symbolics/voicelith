@@ -270,9 +270,12 @@
   (let* ((path (asdf:system-relative-pathname "voicelith" "voice/robot.vlv"))
          (voice (load-voice path))
          (plain (load-voice path)))
-    (setf (voicelith::voice-detail-bank plain) nil)
-    (let ((detailed (synthesize-phonemes "F IY1 T" :voice voice))
-          (original (synthesize-phonemes "F IY1 T" :voice plain)))
+    (setf (voicelith::voice-detail-bank plain) nil
+          (voicelith::voice-articulation-bank plain) nil
+          (voicelith::voice-articulation-bank voice) nil)
+    (let* ((voicelith::*art-model* nil)
+           (detailed (synthesize-phonemes "F IY1 T" :voice voice))
+           (original (synthesize-phonemes "F IY1 T" :voice plain)))
       (check (and (= (length detailed) (length original))
                   (finite-samples-p detailed) (not (equalp detailed original)))
              "The definition profiles did not affect synthesis."))
@@ -295,6 +298,7 @@
   (test-detail-bank)
   (test-frontend)
   (test-lexicon)
+  (test-articulation)
   (test-cli-arguments)
   (test-synthesis)
   (test-definition-synthesis)
