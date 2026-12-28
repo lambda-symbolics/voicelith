@@ -47,7 +47,7 @@
              (:constructor make-voice
                  (&key name sample-rate base-pitch pitch-declination stress-peak
                        final-statement final-question comma-pause sentence-pause
-                       frame-ms phonemes edges)))
+                        frame-ms phonemes edges detail-bank)))
   "A complete quantized voice bank."
   (name "robot" :type string)
   (sample-rate *default-sample-rate* :type integer)
@@ -60,7 +60,8 @@
   (sentence-pause 260 :type integer)
   (frame-ms 5 :type integer)
   (phonemes (make-hash-table :test #'equal) :type hash-table)
-  (edges (make-hash-table :test #'equal) :type hash-table))
+  (edges (make-hash-table :test #'equal) :type hash-table)
+  (detail-bank nil :type list))
 
 (defstruct (token
              (:constructor make-token (&key name stress boundary)))
@@ -273,24 +274,44 @@
                 :frame-ms frame-ms))))))
 
 (defun save-voice (voice path)
-  "Write VOICE to PATH in the quantized VLV1 format."
-  (with-open-file (stream path :direction :output :if-exists :supersede
-                          :if-does-not-exist :create
-                          :element-type '(unsigned-byte 8))
-    (write-voice-header voice stream)
-    (dolist (name *phoneme-order*)
-      (write-phoneme-record (voice-phoneme voice name) stream))
-    (dolist (direction '(:onset :coda))
-      (loop for vowel-index below (length *vowel-order*)
-            do (loop for consonant-index below (length *consonant-order*)
-                     do (write-edge-record
-                         (gethash (edge-key direction vowel-index consonant-index)
-                                  (voice-edges voice))
-                           stream)))))
-  (truename path))
+  "Write VOICE and its optional same-basename sidecar without replacing unrelated profiles."
+  (let* ((target (merge-pathnames path))
+         (sidecar (make-pathname :type "vld" :defaults target))
+         (bank (voice-detail-bank voice))
+         (existing (probe-file sidecar))
+         (created nil)
+         (committed nil))
+    (when bank (validate-detail-bank bank sidecar))
+    (when (and existing (or (null bank) (not (equal bank (load-detail-bank sidecar)))))
+      (error 'voice-format-error :path sidecar :message "Existing sidecar does not match voice."))
+    (uiop:with-temporary-file (:stream stream :pathname staged
+                               :directory (uiop:pathname-directory-pathname target)
+                               :element-type '(unsigned-byte 8))
+      (write-voice-header voice stream)
+      (dolist (name *phoneme-order*)
+        (write-phoneme-record (voice-phoneme voice name) stream))
+      (dolist (direction '(:onset :coda))
+        (loop for vowel-index below (length *vowel-order*)
+              do (loop for consonant-index below (length *consonant-order*)
+                       do (write-edge-record
+                           (gethash (edge-key direction vowel-index consonant-index)
+                                    (voice-edges voice)) stream))))
+      :close-stream
+      (unwind-protect
+           (progn
+             (when (and bank (not existing))
+               (with-open-file (detail-stream sidecar :direction :output
+                                              :if-exists :error :if-does-not-exist :create
+                                              :element-type '(unsigned-byte 8))
+                 (setf created t)
+                 (write-detail-bank bank detail-stream)))
+             (uiop:rename-file-overwriting-target staged target)
+             (setf committed t))
+        (when (and created (not committed)) (delete-file sidecar))))
+    (truename target)))
 
 (defun load-voice (path)
-  "Read a quantized VLV1 voice from PATH."
+  "Read a VLV1 voice and its optional same-basename VLD1 sidecar."
   (with-open-file (stream path :direction :input
                           :element-type '(unsigned-byte 8))
     (let ((properties (read-voice-header stream))
@@ -307,7 +328,10 @@
                                 (read-edge-record stream)))))
       (unless (null (read-byte stream nil nil))
         (error 'voice-format-error :path path :message "Trailing data."))
-      (apply #'make-voice :phonemes phonemes :edges edges properties))))
+      (let ((sidecar (make-pathname :type "vld" :defaults path)))
+        (apply #'make-voice :phonemes phonemes :edges edges
+               :detail-bank (when (probe-file sidecar) (load-detail-bank sidecar))
+               properties)))))
 
 (defun default-voice ()
   "Return the built-in voice, loading the bundled binary when available."

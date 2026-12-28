@@ -771,7 +771,9 @@
   "Synthesize TOKENS and return samples and the sample rate as two values."
   (unless (>= sample-rate 8000)
     (error 'voicelith-error))
-  (render-syn-frames (build-syn-frames tokens voice) voice sample-rate))
+  (if (voice-detail-bank voice)
+      (render-definition tokens voice sample-rate)
+      (render-syn-frames (build-syn-frames tokens voice) voice sample-rate)))
 
 (defun synthesize-phonemes (string &key (voice (default-voice))
                                       (sample-rate (voice-sample-rate voice)))

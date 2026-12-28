@@ -10,10 +10,12 @@
     ((:file "package")
      (:file "conditions")
      (:file "binary")
+      (:file "detail-bank")
      (:file "voice")
      (:file "voice-data")
      (:file "frontend")
      (:file "synth")
+      (:file "definition")
      (:file "wav")
      (:file "cli"))))
   :in-order-to ((test-op (test-op "voicelith/tests")))
@@ -26,7 +28,8 @@
   ((:module "tests"
     :components
     ((:file "package")
-     (:file "tests"))))
+      (:file "tests")
+      (:file "definition-reference"))))
   :perform
     (test-op (operation component)
       (declare (ignore operation component))

@@ -1,6 +1,6 @@
 # Voicelith
 
-Voicelith is a Common Lisp formant synthesizer for robotic English speech. It writes mono 16-bit PCM WAV files. The bundled VLV1 voice bank is 6,848 bytes. This excludes the synthesizer and text frontend.
+Voicelith is a Common Lisp formant synthesizer for robotic English speech. It writes mono 16-bit PCM WAV files. The bundled voice model uses 7,696 bytes of data.
 
 ## Run
 
@@ -11,7 +11,7 @@ sbcl --script script/voicelith.lisp --text "Hello world." --output hello.wav
 sbcl --script script/voicelith.lisp --phonemes "HH AH0 L OW1" --output hello-phonemes.wav
 ```
 
-Run `sbcl --script script/voicelith.lisp --help` for all options. Use `--list-phonemes` to print the inventory. Use `--voice PATH` to load a VLV1 voice bank and `--sample-rate HZ` to change the output sample rate. The default is 24,000 Hz.
+Run `sbcl --script script/voicelith.lisp --help` for all options. Use `--list-phonemes` to print the inventory. Use `--voice PATH` to load a VLV1 voice bank and `--sample-rate HZ` to change the output sample rate. The default is 24,000 Hz. The minimum is 8,000 Hz.
 
 The English frontend uses a small pronunciation dictionary and letter-to-sound rules. Pronunciations can be approximate. Standalone digit sequences are spoken one digit at a time, so `123` is pronounced as “one two three”. Use ARPAbet input for direct control. Vowel stress suffixes 0, 1 and 2 are accepted.
 
@@ -41,7 +41,30 @@ sbcl --script script/voicelith.lisp --listening-test examples/current
 
 ## Voice bank
 
-The default bank is `voice/robot.vlv`. It contains 42 phoneme records and 768 transition records. Voicelith loads it on first use and caches the result. If the file is absent, Voicelith constructs the default voice from the Lisp data. Use `voicelith:load-voice` and `voicelith:save-voice` to read and write VLV1 banks.
+The default model consists of two files:
+
+| File | Contents | Size |
+| --- | --- | ---: |
+| `voice/robot.vlv` | VLV1 bank with 42 phoneme records and 768 transition records | 6,848 bytes |
+| `voice/robot.vld` | VLD1 vowel and consonant detail profiles | 848 bytes |
+| **Total** | | **7,696 bytes** |
+
+The model is 24,304 bytes below the 32,000-byte data budget. The synthesizer, English frontend and pronunciation dictionary are code and are not included in this count.
+
+`voicelith:default-voice` loads the bundled VLV1 bank and the same-basename VLD1 file on first use. The voice is then cached. `voicelith:load-voice` and the CLI option `--voice` also look for a `.vld` file beside the specified bank. For example, `custom.vlv` loads `custom.vld` if that file exists.
+
+The VLD1 file is optional. Without it, synthesis uses the VLV1 bank without the detail profiles and sounds different. If the default VLV1 file is absent, `default-voice` constructs a voice from Lisp data without the detail profiles. A malformed VLD1 file signals an error instead of being ignored.
+
+`voicelith:save-voice` writes a VLV1 file. If the voice has detail profiles, it also writes a same-basename VLD1 file. For example:
+
+```lisp
+(let ((voice (voicelith:load-voice "voice/robot.vlv")))
+  (voicelith:save-voice voice "custom.vlv"))
+```
+
+This writes `custom.vlv` and `custom.vld`. Keep both files together to use the detail profiles after loading the saved voice.
+
+If a VLD1 file already exists at the destination, saving succeeds only if its profiles match the voice. A different sidecar, or any sidecar for a voice without detail profiles, causes a `voicelith:voice-format-error`. Choose another destination or move the existing sidecar before saving. A matching sidecar is left unchanged.
 
 ## Tests
 

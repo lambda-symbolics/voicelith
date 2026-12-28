@@ -4,6 +4,7 @@
 *.wav
 !examples/*.wav
 !examples/current/*.wav
+!tests/fixtures/*.wav
 out/
 *.core
 *~
