@@ -1,0 +1,34 @@
+(defsystem "voicelith"
+  :version "0.1.0"
+  :author "Lambda Symbolics OÜ"
+  :license "MIT"
+  :depends-on ("uiop")
+  :serial t
+  :components
+  ((:module "source"
+    :components
+    ((:file "package")
+     (:file "conditions")
+     (:file "binary")
+     (:file "voice")
+     (:file "voice-data")
+     (:file "frontend")
+     (:file "synth")
+     (:file "wav")
+     (:file "cli"))))
+  :in-order-to ((test-op (test-op "voicelith/tests")))
+  :description "A small robotic formant speech synthesizer.")
+
+(defsystem "voicelith/tests"
+  :depends-on ("voicelith")
+  :serial t
+  :components
+  ((:module "tests"
+    :components
+    ((:file "package")
+     (:file "tests"))))
+  :perform
+    (test-op (operation component)
+      (declare (ignore operation component))
+      (unless (uiop:symbol-call '#:voicelith/tests '#:run-tests)
+      (error "Voicelith tests failed."))))

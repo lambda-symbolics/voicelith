@@ -1,0 +1,9 @@
+01-hello-world.wav	Hello world.
+02-tiny-voice.wav	This is a tiny voice.
+03-good-morning.wav	Good morning.
+04-numbers.wav	One two three four five.
+05-question.wav	Can you hear me?
+06-minimal-pairs.wav	Beat bit bet bat. Full fool. Cot caught.
+07-consonants.wav	Pea tea key. Pie buy. Tie die. Coat goat.
+08-fricatives.wav	Fan van than. Thin fin. Sum sun sung.
+09-liquids.wav	Right light. Shirt church turn dirt.

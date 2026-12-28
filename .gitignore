@@ -1,0 +1,10 @@
+*.fasl
+*.lib
+*.o
+*.wav
+!examples/*.wav
+!examples/current/*.wav
+out/
+*.core
+*~
+/voice-test.vlv
