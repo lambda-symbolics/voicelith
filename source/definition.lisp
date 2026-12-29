@@ -213,9 +213,11 @@
                               sum (* gain (process-biquad filter (aref source k))))))))))
 
 (defvar *art-model*)
+(defvar *facet-model*)
 (defun render-definition (tokens voice sample-rate)
   "Render TOKENS using VOICE and its associated definition bank."
   (let* ((*art-model* (voice-articulation-bank voice))
+         (*facet-model* (voice-facet-bank voice))
          (token-vector (coerce tokens 'vector))
          (basic (coerce (build-syn-frames tokens voice) 'vector))
          (samples-per-frame (max 1 (round (* sample-rate (voice-frame-ms voice) 0.001))))
@@ -226,6 +228,8 @@
              (sibs (sibilant-spans frames)))
         (when *art-model* (art-focus token-vector frames spans jobs voice))
         (phrase-prosody token-vector frames spans voice)
+        (when *facet-model*
+          (facet-shape :frames frames :tokens token-vector :spans spans :jobs jobs :voice voice))
         (let ((audio (if sibs (render-sibilants-raw frames samples-per-frame sample-rate sibs)
                          (render-raw-frames frames samples-per-frame sample-rate))))
           (when jobs

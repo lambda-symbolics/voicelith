@@ -47,13 +47,15 @@
       (let ((audio (synthesize-phonemes phone :voice voice)))
         (check (and (plusp (length audio)) (finite-samples-p audio))
                "The 20 ms stop ~A did not synthesize." phone))))
-  (loop for text in '("Good morning." "What's the weather like tomorrow?" "Please open the documentation.")
+  (loop for text in '("What's the weather like tomorrow?" "Please open the documentation."
+                      "She took a photograph of a squirrel." "Can you hear the choir?"
+                      "I study artificial intelligence.")
         for index from 1 for audio = (synthesize-text text)
         for fixture = (asdf:system-relative-pathname "voicelith"
-                         (format nil "tests/fixtures/lilt-c-~2,'0D.wav" index))
+                         (format nil "tests/fixtures/facet64-b-~2,'0D.wav" index))
         do (with-open-file (stream fixture :element-type '(unsigned-byte 8))
              (check (= (file-length stream) (+ 44 (* 2 (length audio))))
-                    "Clear32 reference ~D has the wrong duration." index)
+                    "Facet64 reference ~D has the wrong duration." index)
              (when (= (file-length stream) (+ 44 (* 2 (length audio))))
                (file-position stream 44)
                (let ((max-error 0d0) (sum 0d0))
@@ -62,7 +64,7 @@
                        for error = (abs (- sample expected))
                        do (incf sum (* error error)) (setf max-error (max max-error error)))
                  (check (and (< max-error 0.005d0) (< (sqrt (/ sum (length audio))) 0.0005d0))
-                        "Clear32 reference ~D differs: peak ~F, RMS ~F."
+                         "Facet64 reference ~D differs: peak ~F, RMS ~F."
                         index max-error (sqrt (/ sum (length audio)))))))))
 
 
@@ -74,7 +76,8 @@
          (model (voicelith::voice-articulation-bank voice)))
     (unwind-protect
          (progn
-           (setf (voicelith::voice-articulation-bank voice) nil)
+            (setf (voicelith::voice-articulation-bank voice) nil
+                  (voicelith::voice-facet-bank voice) nil)
            (save-voice voice path)
            (let* ((custom (load-voice path))
                   (plain (synthesize-phonemes "F IY1 T" :voice custom)))
@@ -98,7 +101,8 @@
          (voice (load-voice (asdf:system-relative-pathname "voicelith" "voice/robot.vlv"))))
     (unwind-protect
          (progn
-           (setf (voicelith::voice-detail-bank voice) nil)
+            (setf (voicelith::voice-detail-bank voice) nil
+                  (voicelith::voice-facet-bank voice) nil)
            (save-voice voice path)
            (let* ((loaded (load-voice path))
                   (with-art (synthesize-phonemes "F IY1 T" :voice loaded)))

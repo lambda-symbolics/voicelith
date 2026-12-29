@@ -299,6 +299,7 @@
   (test-frontend)
   (test-lexicon)
   (test-articulation)
+  (test-facet)
   (test-cli-arguments)
   (test-synthesis)
   (test-definition-synthesis)

@@ -47,7 +47,7 @@
              (:constructor make-voice
                  (&key name sample-rate base-pitch pitch-declination stress-peak
                        final-statement final-question comma-pause sentence-pause
-                        frame-ms phonemes edges detail-bank articulation-bank)))
+                        frame-ms phonemes edges detail-bank articulation-bank facet-bank)))
   "A complete quantized voice bank."
   (name "robot" :type string)
   (sample-rate *default-sample-rate* :type integer)
@@ -62,7 +62,8 @@
   (phonemes (make-hash-table :test #'equal) :type hash-table)
   (edges (make-hash-table :test #'equal) :type hash-table)
   (detail-bank nil :type list)
-  (articulation-bank nil :type list))
+  (articulation-bank nil :type list)
+  (facet-bank nil :type list))
 
 (defstruct (token
              (:constructor make-token (&key name stress boundary)))
@@ -275,21 +276,26 @@
                 :frame-ms frame-ms))))))
 
 (defun save-voice (voice path)
-  "Write VOICE and its optional same-basename sidecar without replacing unrelated profiles."
+  "Write VOICE and its optional same-basename sidecars without replacing unrelated profiles."
   (let* ((target (merge-pathnames path))
          (sidecar (make-pathname :type "vld" :defaults target))
          (art-path (make-pathname :type "vla" :defaults target))
+         (facet-path (make-pathname :type "vlf" :defaults target))
          (bank (voice-detail-bank voice))
          (art (voice-articulation-bank voice))
+         (facet (voice-facet-bank voice))
          (existing (probe-file sidecar))
          (art-existing (probe-file art-path))
-         (created nil) (art-created nil)
+         (facet-existing (probe-file facet-path))
+         (created nil) (art-created nil) (facet-created nil)
          (committed nil))
     (when bank (validate-detail-bank bank sidecar))
     (when (and existing (or (null bank) (not (equal bank (load-detail-bank sidecar)))))
       (error 'voice-format-error :path sidecar :message "Existing sidecar does not match voice."))
     (when (and art-existing (or (null art) (not (equalp art (load-articulation art-path)))))
       (error 'voice-format-error :path art-path :message "Existing articulation sidecar does not match voice."))
+    (when (and facet-existing (or (null facet) (not (equalp facet (load-facet facet-path)))))
+      (error 'voice-format-error :path facet-path :message "Existing facet sidecar does not match voice."))
     (uiop:with-temporary-file (:stream stream :pathname staged
                                :directory (uiop:pathname-directory-pathname target)
                                :element-type '(unsigned-byte 8))
@@ -318,14 +324,22 @@
                 (write-articulation art art-stream)))
             (when (and art-created (not (equalp art (load-articulation art-path))))
               (error 'voice-format-error :path art-path :message "Invalid articulation bank."))
+             (when (and facet (not facet-existing))
+               (with-open-file (facet-stream facet-path :direction :output :if-exists :error
+                                                     :if-does-not-exist :create :element-type '(unsigned-byte 8))
+                 (setf facet-created t)
+                 (write-facet facet facet-stream)))
+             (when (and facet-created (not (equalp facet (load-facet facet-path))))
+               (error 'voice-format-error :path facet-path :message "Invalid facet bank."))
              (uiop:rename-file-overwriting-target staged target)
              (setf committed t))
         (when (and created (not committed)) (delete-file sidecar))
-        (when (and art-created (not committed)) (delete-file art-path))))
+        (when (and art-created (not committed)) (delete-file art-path))
+        (when (and facet-created (not committed)) (delete-file facet-path))))
     (truename target)))
 
 (defun load-voice (path)
-  "Read a VLV1 voice and its optional same-basename VLD1 sidecar."
+  "Read a VLV1 voice and its optional same-basename sidecars."
   (with-open-file (stream path :direction :input
                           :element-type '(unsigned-byte 8))
     (let ((properties (read-voice-header stream))
@@ -343,10 +357,12 @@
       (unless (null (read-byte stream nil nil))
         (error 'voice-format-error :path path :message "Trailing data."))
       (let ((sidecar (make-pathname :type "vld" :defaults path))
-            (art-path (make-pathname :type "vla" :defaults path)))
+            (art-path (make-pathname :type "vla" :defaults path))
+            (facet-path (make-pathname :type "vlf" :defaults path)))
         (apply #'make-voice :phonemes phonemes :edges edges
                :detail-bank (when (probe-file sidecar) (load-detail-bank sidecar))
                :articulation-bank (when (probe-file art-path) (load-articulation art-path))
+               :facet-bank (when (probe-file facet-path) (load-facet facet-path))
                properties)))))
 
 (defun default-voice ()

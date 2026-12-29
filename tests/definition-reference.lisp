@@ -7,7 +7,8 @@
   (let ((voice (load-voice (asdf:system-relative-pathname "voicelith" "voice/robot.vlv")))
         (voicelith::*art-model* nil)
         (prosody (symbol-function 'voicelith::phrase-prosody)))
-    (setf (voicelith::voice-articulation-bank voice) nil)
+    (setf (voicelith::voice-articulation-bank voice) nil
+          (voicelith::voice-facet-bank voice) nil)
     (unwind-protect
          (progn
            (setf (symbol-function 'voicelith::phrase-prosody) (lambda (&rest args) (declare (ignore args))))

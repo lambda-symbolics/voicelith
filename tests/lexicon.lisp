@@ -6,8 +6,8 @@
          (table (voicelith::load-lexicon path))
          (bad-path (merge-pathnames "voicelith-invalid-lexicon.vlx"
                                     (uiop:temporary-directory))))
-    (check (= 3239 (hash-table-count table)) "Unexpected lexicon size.")
-    (check (= 23881 (with-open-file (stream path :element-type '(unsigned-byte 8))
+    (check (= 6922 (hash-table-count table)) "Unexpected lexicon size.")
+    (check (= 52691 (with-open-file (stream path :element-type '(unsigned-byte 8))
                      (file-length stream)))
            "Unexpected lexicon byte count.")
     (check (equal '("SH" "UH" "D")
